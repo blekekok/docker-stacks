@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - ${DOCKER_DIRECTORY:?Set DOCKER_DIRECTORY}/reactive-resume/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - reactive-resume-net
+
+  reactive-resume:
+    image: amruthpillai/reactive-resume:latest
+    restart: unless-stopped
+    environment:
+      APP_URL: ${APP_URL:?Set APP_URL to the address used to access Reactive Resume}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/postgres
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a random secret}
+    volumes:
+      - ${DOCKER_DIRECTORY:?Set DOCKER_DIRECTORY}/reactive-resume/data:/app/data
+    expose:
+      - "3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - reactive-resume-net
+      - home-net
+
+networks:
+  reactive-resume-net:
+    internal: true
+  home-net:
+    external: true
