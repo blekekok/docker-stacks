@@ -1,0 +1,15 @@
+services:
+  gpustack:
+    image: gpustack/gpustack:latest
+    container_name: gpustack
+    restart: unless-stopped
+    volumes:
+      - ${DOCKER_DIRECTORY}/gpustack:/var/lib/gpustack
+    expose:
+      - "80"
+    networks:
+      - home-net
+
+networks:
+  home-net:
+    external: true
