@@ -14,6 +14,8 @@ services:
       - OPENVPN_CUSTOM_CONFIG=/gluetun/custom.conf
       - FIREWALL=on
       - FIREWALL_INPUT_PORTS=8080
+      - HEALTH_SMALL_CHECK_TYPE=dns
+      - HEALTH_RESTART_VPN=on
     volumes:
       - ${DOCKER_DIRECTORY}/gluetun:/gluetun
     expose:
