@@ -1,8 +1,36 @@
-services:      
+services:
+  gluetun:
+    image: qmcgaw/gluetun:latest
+    container_name: gluetun
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - TZ=Asia/Jakarta
+      - VPN_SERVICE_PROVIDER=custom
+      - VPN_TYPE=openvpn
+      - OPENVPN_CUSTOM_CONFIG=/gluetun/custom.conf
+      - FIREWALL=on
+      - FIREWALL_INPUT_PORTS=8080
+    volumes:
+      - ${DOCKER_DIRECTORY}/gluetun:/gluetun
+    expose:
+      - 8080
+    networks:
+      home-net:
+        aliases:
+          - qbittorrent
+
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:latest
     container_name: qbittorrent
     restart: unless-stopped
+    network_mode: "service:gluetun"
+    depends_on:
+      gluetun:
+        condition: service_healthy
     environment:
       - PUID=1000
       - PGID=1000
@@ -12,12 +40,7 @@ services:
     volumes:
       - ${DOCKER_DIRECTORY}/qbittorrent/config:/config
       - ${STORAGE_DIRECTORY}/downloads:/downloads
-    expose:
-      - 8080
-      - 6881
-    networks:
-      - home-net
-  
+
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:latest
     container_name: prowlarr
@@ -33,7 +56,7 @@ services:
       - 9696
     networks:
       - home-net
-  
+
   sonarr:
     image: lscr.io/linuxserver/sonarr:latest
     container_name: sonarr
@@ -51,7 +74,7 @@ services:
       - 8989
     networks:
       - home-net
-  
+
   radarr:
     image: lscr.io/linuxserver/radarr:latest
     container_name: radarr
