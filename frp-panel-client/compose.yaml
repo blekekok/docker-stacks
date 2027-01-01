@@ -1,0 +1,14 @@
+# Home: create the client in the Europa dashboard before deploying.
+services:
+  frp-panel-client:
+    image: vaalacat/frp-panel:v0.1.37
+    command: client
+    restart: unless-stopped
+    environment:
+      CLIENT_ID: ${FRP_CLIENT_ID:?Set the full client ID from the panel}
+      CLIENT_SECRET: ${FRP_CLIENT_SECRET:?Set the client secret from the panel}
+      CLIENT_API_URL: https://${FRP_PANEL_HOST:?Set the dashboard DNS name}:443
+      CLIENT_RPC_URL: wss://${FRP_PANEL_HOST}:443
+      CLIENT_TLS_INSECURE_SKIP_VERIFY: "false"
+      CLIENT_FEATURES_ENABLE_REMOTE_SHELL: "false"
+      CLIENT_FEATURES_ENABLE_FUNCTIONS: "false"

@@ -1,0 +1,29 @@
+# Europa: the master includes the default FRP server.
+services:
+  frp-panel:
+    image: vaalacat/frp-panel:v0.1.37
+    command: master
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      APP_GLOBAL_SECRET: ${FRP_GLOBAL_SECRET:?Set a persistent random secret}
+      APP_ENABLE_REGISTER: "false"
+      APP_COOKIE_SECURE: "true"
+      MASTER_API_HOST: ${FRP_PANEL_HOST:?Set the dashboard DNS name}
+      MASTER_API_PORT: "${FRP_ADMIN_PORT:-9000}"
+      MASTER_RPC_PORT: "${FRP_RPC_PORT:-9001}"
+      SERVER_API_PORT: "${FRP_SERVER_API_PORT:-9002}"
+      MASTER_RPC_HOST: ${FRP_PANEL_HOST}
+      # The embedded server connects to the master inside this container.
+      CLIENT_API_URL: http://127.0.0.1:${FRP_ADMIN_PORT:-9000}
+      CLIENT_RPC_URL: ws://127.0.0.1:${FRP_ADMIN_PORT:-9000}
+      CLIENT_FEATURES_ENABLE_REMOTE_SHELL: "false"
+      CLIENT_FEATURES_ENABLE_FUNCTIONS: "false"
+    volumes:
+      - ${DOCKER_DIRECTORY:?Set the host data directory}/frp-panel:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "5", "-o", "/dev/null", "http://127.0.0.1:${FRP_ADMIN_PORT:-9000}/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
