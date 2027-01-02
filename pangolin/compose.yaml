@@ -100,6 +100,9 @@ configs:
       entryPoints:
         web:
           address: ":80"
+        # Pangolin generates an HTTPS fallback router. Keep 443 internal to Gerbil.
+        websecure:
+          address: ":443"
         # Use the exact protocol-port name for each raw resource in Pangolin.
         # tcp-25565:
         #   address: ":25565/tcp"
