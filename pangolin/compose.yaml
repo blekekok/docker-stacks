@@ -1,0 +1,148 @@
+# Europa. Host-networked NPMplus handles HTTPS and WebSockets for the dashboard.
+services:
+  pangolin:
+    image: fosrl/pangolin:1.29.1
+    restart: unless-stopped
+    volumes:
+      - ${DOCKER_DIRECTORY:?Set the host data directory}/pangolin/config:/app/config
+    configs:
+      - source: pangolin-config
+        target: /app/config/config.yml
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3001/api/v1/"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+
+  gerbil:
+    image: fosrl/gerbil:1.6.1
+    restart: unless-stopped
+    depends_on:
+      pangolin:
+        condition: service_healthy
+    command:
+      - --reachableAt=http://gerbil:3004
+      - --generateAndSaveKeyTo=/var/config/key
+      - --remoteConfig=http://pangolin:3001/api/v1/
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    volumes:
+      - ${DOCKER_DIRECTORY}/pangolin/config:/var/config
+    ports:
+      - "127.0.0.1:${PANGOLIN_HTTP_PORT:-9080}:80/tcp"
+      - "51820:51820/udp"
+      - "21820:21820/udp"
+      # Add each game port here AND under entryPoints below.
+      # - "25565:25565/tcp"
+      # - "19132:19132/udp"
+
+  traefik:
+    image: traefik:v3.7.20
+    restart: unless-stopped
+    network_mode: service:gerbil
+    depends_on:
+      gerbil:
+        condition: service_started
+      pangolin:
+        condition: service_healthy
+    command:
+      - --configFile=/etc/traefik/traefik.yml
+    configs:
+      - source: traefik-config
+        target: /etc/traefik/traefik.yml
+      - source: dashboard-routes
+        target: /etc/traefik/dynamic.yml
+
+# Inline configs keep the stack self-contained in Komodo.
+configs:
+  pangolin-config:
+    content: |
+      gerbil:
+        start_port: 51820
+        base_endpoint: "${PANGOLIN_TUNNEL_HOST:?Set the direct Europa hostname or IP}"
+      app:
+        dashboard_url: "https://${PANGOLIN_HOST:?Set the dashboard hostname}"
+        telemetry:
+          anonymous_usage: false
+      domains:
+        domain1:
+          base_domain: "${PANGOLIN_BASE_DOMAIN:?Set the base domain}"
+      server:
+        secret: "${PANGOLIN_SECRET:?Generate a persistent random secret}"
+        cors:
+          origins: ["https://${PANGOLIN_HOST}"]
+          methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
+          allowed_headers: ["X-CSRF-Token", "Content-Type"]
+          credentials: false
+      traefik:
+        config_token: "${PANGOLIN_TRAEFIK_TOKEN:?Generate a separate random token}"
+      flags:
+        require_email_verification: false
+        disable_signup_without_invite: true
+        allow_raw_resources: true
+
+  traefik-config:
+    content: |
+      providers:
+        http:
+          endpoint: http://pangolin:3001/api/v1/traefik-config
+          pollInterval: 5s
+          headers:
+            Authorization: "Bearer ${PANGOLIN_TRAEFIK_TOKEN}"
+        file:
+          filename: /etc/traefik/dynamic.yml
+      experimental:
+        plugins:
+          badger:
+            moduleName: github.com/fosrl/badger
+            version: v1.8.0
+      entryPoints:
+        web:
+          address: ":80"
+        # Use the exact protocol-port name for each raw resource in Pangolin.
+        # tcp-25565:
+        #   address: ":25565/tcp"
+        # udp-19132:
+        #   address: ":19132/udp"
+
+  dashboard-routes:
+    content: |
+      http:
+        middlewares:
+          upstream-https:
+            headers:
+              customRequestHeaders:
+                X-Forwarded-Proto: https
+          badger:
+            plugin:
+              badger:
+                disableForwardAuth: true
+        routers:
+          dashboard:
+            entryPoints: [web]
+            rule: 'Host(`${PANGOLIN_HOST}`)'
+            middlewares: [upstream-https, badger]
+            service: dashboard
+          api:
+            entryPoints: [web]
+            rule: 'Host(`${PANGOLIN_HOST}`) && PathPrefix(`/api/v1`)'
+            middlewares: [upstream-https, badger]
+            service: api
+        services:
+          dashboard:
+            loadBalancer:
+              servers:
+                - url: http://pangolin:3002
+          api:
+            loadBalancer:
+              servers:
+                - url: http://pangolin:3000
+      tcp:
+        serversTransports:
+          pp-transport-v1:
+            proxyProtocol:
+              version: 1
+          pp-transport-v2:
+            proxyProtocol:
+              version: 2

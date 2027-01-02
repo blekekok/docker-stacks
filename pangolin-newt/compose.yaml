@@ -1,0 +1,9 @@
+# Titan CT 111. Use LAN addresses for targets on the home network.
+services:
+  newt:
+    image: fosrl/newt:1.23.0
+    restart: unless-stopped
+    environment:
+      PANGOLIN_ENDPOINT: https://${PANGOLIN_HOST:?Set the Europa dashboard hostname}
+      NEWT_ID: ${NEWT_ID:?Create a Newt site in Pangolin}
+      NEWT_SECRET: ${NEWT_SECRET:?Set the site secret from Pangolin}
